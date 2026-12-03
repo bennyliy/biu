@@ -1,5 +1,6 @@
 import type { IpcHandlerProps } from "./types";
 
+import { registerDesktopLyricsHandlers } from "../desktop-lyrics";
 import { registerAppHandlers } from "./app";
 import { registerCookieIpcHandlers } from "./cookie";
 import { registerDialogHandlers } from "./dialog";
@@ -20,6 +21,7 @@ export function registerIpcHandlers(props: IpcHandlerProps) {
   registerCookieIpcHandlers();
   registerWindowHandlers(props);
   registerShortcutHandlers(props);
-  registerLyricsHandlers();
+  registerLyricsHandlers(props);
   registerLocalMusicHandlers();
+  registerDesktopLyricsHandlers(props);
 }

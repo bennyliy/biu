@@ -4,6 +4,7 @@ import log from "electron-log";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { destroyDesktopLyrics } from "./desktop-lyrics";
 import { applyProxySettings } from "./ipc/app";
 import { channel } from "./ipc/channel";
 import { quitAndSaveTasks } from "./ipc/download";
@@ -77,6 +78,10 @@ function createWindow() {
 
   const indexPath = path.resolve(__dirname, "../dist/web/index.html");
   mainWindow.loadFile(indexPath);
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+    destroyDesktopLyrics();
+  });
 
   // 初始化 Windows 任务栏缩略按钮，并监听播放状态更新
   if (process.platform === "win32") {
@@ -188,6 +193,7 @@ if (!gotTheLock) {
     }
 
     destroyMiniPlayer();
+    destroyDesktopLyrics();
 
     stopCheckForUpdates();
     autoUpdater.removeAllListeners();

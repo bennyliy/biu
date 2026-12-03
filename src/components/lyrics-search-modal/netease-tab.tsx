@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { Spinner, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, addToast } from "@heroui/react";
 
@@ -6,7 +6,11 @@ import { formatDuration } from "@/common/utils/time";
 
 import LyricsPreviewModal from "./lyrics-preview-modal";
 
-export type AdoptLyricsHandler = (lyricsText: string, tLyricsText?: string) => Promise<boolean>;
+export type AdoptLyricsHandler = (
+  lyricsText: string,
+  tLyricsText?: string,
+  metadata?: Pick<MusicLyrics, "sourceId" | "title">,
+) => Promise<boolean>;
 
 interface NeteaseTabProps {
   songs: NeteaseSong[];
@@ -20,6 +24,8 @@ const NeteaseTab = ({ songs, loading, onAdoptLyrics }: NeteaseTabProps) => {
   const [lyrics, setLyrics] = useState<string>("");
   const [tlyrics, setTlyrics] = useState<string>("");
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [sourceId, setSourceId] = useState<number>();
+  const requestRef = useRef(0);
 
   const renderDuration = (value?: number) => {
     const seconds = value ? Math.round(value / 1000) : undefined;
@@ -36,6 +42,7 @@ const NeteaseTab = ({ songs, loading, onAdoptLyrics }: NeteaseTabProps) => {
   };
 
   const handleSelect = useCallback(async (song: NeteaseSong) => {
+    const request = ++requestRef.current;
     const id = song.id;
     if (!id) {
       addToast({ title: "缺少歌曲 ID，无法预览", color: "warning" });
@@ -49,6 +56,7 @@ const NeteaseTab = ({ songs, loading, onAdoptLyrics }: NeteaseTabProps) => {
 
     try {
       const res = await window.electron.getNeteaseLyrics({ id });
+      if (request !== requestRef.current) return;
       const text = res?.lrc?.lyric?.trim() || res?.klyric?.lyric?.trim() || "";
       const translation = res?.tlyric?.lyric?.trim() || "";
 
@@ -59,25 +67,27 @@ const NeteaseTab = ({ songs, loading, onAdoptLyrics }: NeteaseTabProps) => {
       }
 
       setLyricsTitle(`${song.name || "未知歌曲"}-${renderArtists(song.artists)}`);
+      setSourceId(id);
       setLyrics(text);
       setTlyrics(translation);
     } catch {
+      if (request !== requestRef.current) return;
       addToast({ title: "获取歌词失败", color: "danger" });
       setIsPreviewOpen(false);
     } finally {
-      setPreviewLoading(false);
+      if (request === requestRef.current) setPreviewLoading(false);
     }
   }, []);
 
   const handleAdopt = useCallback(
     async (lyricsText: string, tLyricsText?: string) => {
       if (!lyricsText) return;
-      const ok = await onAdoptLyrics(lyricsText, tLyricsText);
+      const ok = await onAdoptLyrics(lyricsText, tLyricsText, { sourceId, title: lyricsTitle });
       if (ok) {
         setIsPreviewOpen(false);
       }
     },
-    [onAdoptLyrics],
+    [onAdoptLyrics, sourceId, lyricsTitle],
   );
 
   return (

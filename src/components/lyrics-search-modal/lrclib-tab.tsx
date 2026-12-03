@@ -18,6 +18,7 @@ const LrclibTab = ({ songs, loading, onAdoptLyrics }: LrclibTabProps) => {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [lyricsTitle, setLyricsTitle] = useState<string>("");
   const [lyrics, setLyrics] = useState<string>("");
+  const [sourceId, setSourceId] = useState<number>();
 
   const renderDuration = (value?: number) => {
     if (!value) return "--";
@@ -25,24 +26,25 @@ const LrclibTab = ({ songs, loading, onAdoptLyrics }: LrclibTabProps) => {
   };
 
   const handleSelect = useCallback((item: SearchSongByLrclibResponse) => {
-    const text = item.syncedLyrics?.trim() || "";
+    const text = item.syncedLyrics?.trim() || item.plainLyrics?.trim() || "";
     if (!text) {
       addToast({ title: "未找到歌词内容", color: "warning" });
       return;
     }
 
     setLyricsTitle(`${item.trackName}-${item.artistName}`);
+    setSourceId(item.id);
     setLyrics(text);
     setIsPreviewOpen(true);
   }, []);
 
   const handleAdopt = useCallback(async () => {
     if (!lyrics) return;
-    const ok = await onAdoptLyrics(lyrics);
+    const ok = await onAdoptLyrics(lyrics, undefined, { sourceId, title: lyricsTitle });
     if (ok) {
       setIsPreviewOpen(false);
     }
-  }, [onAdoptLyrics, lyrics]);
+  }, [onAdoptLyrics, lyrics, sourceId, lyricsTitle]);
 
   return (
     <div className="h-[340px] overflow-auto">

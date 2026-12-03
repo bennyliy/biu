@@ -44,3 +44,16 @@ export const lyricsCacheStore = new Store<Record<string, MusicLyrics>>({
   cwd: getUserDataPath(),
   defaults: {},
 });
+
+export const desktopLyricsStore = new Store<{
+  visible: boolean;
+  fontSize: number;
+  opacity: number;
+  color: string;
+  size?: { width: number; height: number };
+  position?: { x: number; y: number };
+}>({
+  name: "desktop-lyrics",
+  cwd: getUserDataPath(),
+  defaults: { visible: false, fontSize: 32, opacity: 1, color: "#ffe275" },
+});

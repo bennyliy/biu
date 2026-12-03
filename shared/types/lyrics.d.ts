@@ -125,9 +125,56 @@ interface LyricLine {
   text: string;
 }
 
+type LyricsSource = "netease" | "lrclib" | "bilibili";
+
 interface MusicLyrics {
+  source?: LyricsSource;
+  sourceId?: number;
+  title?: string;
   fontSize?: number;
   offset?: number;
   lyrics?: string;
   tLyrics?: string;
+}
+
+interface SaveLyricsFileParams {
+  title: string;
+  content: string;
+  timed: boolean;
+}
+
+interface DesktopLyricsFrame {
+  trackId?: string;
+  title: string;
+  text: string;
+  translation: string;
+  isPlaying: boolean;
+  loading: boolean;
+}
+
+interface DesktopLyricsState {
+  visible: boolean;
+  locked: boolean;
+  fontSize: number;
+  width: number;
+  height: number;
+  opacity: number;
+  color: string;
+}
+
+interface DesktopLyricsAppearance {
+  opacity?: number;
+  color?: string;
+}
+
+interface DesktopLyricsAPI {
+  getSnapshot: () => Promise<{ state: DesktopLyricsState; frame: DesktopLyricsFrame; hovered: boolean }>;
+  onFrame: (callback: (frame: DesktopLyricsFrame) => void) => VoidFunction;
+  onState: (callback: (state: DesktopLyricsState) => void) => VoidFunction;
+  onHover: (callback: (hovered: boolean) => void) => VoidFunction;
+  close: () => Promise<DesktopLyricsState>;
+  setLocked: (locked: boolean) => Promise<DesktopLyricsState>;
+  setFontSize: (size: number) => Promise<DesktopLyricsState>;
+  setSize: (width: number, height: number) => Promise<DesktopLyricsState>;
+  setAppearance: (appearance: DesktopLyricsAppearance) => Promise<DesktopLyricsState>;
 }

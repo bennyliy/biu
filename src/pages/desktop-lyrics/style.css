@@ -1,0 +1,292 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.desktop-lyrics {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 50px 20px 16px;
+  color: #fff;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  user-select: none;
+  app-region: drag;
+  border-radius: 14px;
+  transition:
+    background 160ms,
+    box-shadow 160ms;
+}
+
+.desktop-lyrics[data-locked="true"] {
+  app-region: no-drag;
+}
+
+.desktop-lyrics[data-hovered="true"] {
+  background: rgb(18 20 26 / 42%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+}
+
+.desktop-lyrics-toolbar {
+  position: absolute;
+  inset: 8px 12px auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 10px;
+  background: rgb(24 26 33 / 92%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 160ms,
+    visibility 160ms;
+  app-region: no-drag;
+}
+
+.desktop-lyrics[data-hovered="true"] .desktop-lyrics-toolbar {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.desktop-lyrics-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin-right: 6px;
+  color: rgb(255 255 255 / 65%);
+  font-size: 12px;
+  app-region: drag;
+}
+
+.desktop-lyrics-title svg {
+  flex: none;
+  opacity: 0.55;
+}
+
+.desktop-lyrics-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-lyrics-font-control,
+.desktop-lyrics-color-control,
+.desktop-lyrics-opacity-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: rgb(255 255 255 / 75%);
+  font-size: 11px;
+  white-space: nowrap;
+  app-region: no-drag;
+}
+
+.desktop-lyrics-font-control output {
+  width: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop-lyrics-color-control {
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.desktop-lyrics-color-control input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.desktop-lyrics-color-control input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.desktop-lyrics-color-control input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.desktop-lyrics-opacity-control {
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.desktop-lyrics-opacity-control input {
+  width: 56px;
+  height: 3px;
+  margin: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: rgb(255 255 255 / 25%);
+  cursor: pointer;
+}
+
+.desktop-lyrics-opacity-control input::-webkit-slider-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  appearance: none;
+  background: #e5e7eb;
+}
+
+.desktop-lyrics-opacity-control output {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.desktop-lyrics-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.desktop-lyrics-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgb(255 255 255 / 80%);
+  cursor: pointer;
+  transition:
+    background 120ms,
+    color 120ms;
+  app-region: no-drag;
+}
+
+.desktop-lyrics-toolbar button:hover,
+.desktop-lyrics-color-control:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.desktop-lyrics-toolbar .desktop-lyrics-close:hover {
+  background: rgb(244 84 100 / 20%);
+  color: #fda4af;
+}
+
+.desktop-lyrics-toolbar button:focus-visible,
+.desktop-lyrics-toolbar input:focus-visible {
+  outline: 2px solid #ffe275;
+  outline-offset: 1px;
+}
+
+.desktop-lyrics-toolbar button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.desktop-lyrics-lines {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  font-weight: 800;
+  line-height: 1.2;
+  text-shadow:
+    1px 1px 2px #000,
+    -1px -1px 2px #000,
+    0 3px 10px #000;
+}
+
+.desktop-lyrics-original,
+.desktop-lyrics-translation {
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.desktop-lyrics-line-text {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  white-space: nowrap;
+}
+
+.desktop-lyrics-original {
+  -webkit-text-stroke: 0.5px rgb(0 0 0 / 80%);
+}
+
+.desktop-lyrics-translation {
+  opacity: 0.85;
+  font-size: 0.6em;
+}
+
+.desktop-lyrics-resize {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+  app-region: no-drag;
+}
+
+.desktop-lyrics-resize-right {
+  top: 16px;
+  right: 0;
+  bottom: 16px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.desktop-lyrics-resize-bottom {
+  right: 16px;
+  bottom: 0;
+  left: 16px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.desktop-lyrics-resize-corner {
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+}
+
+@media (width <= 600px) {
+  .desktop-lyrics-title svg,
+  .desktop-lyrics-opacity-control output {
+    display: none;
+  }
+
+  .desktop-lyrics-opacity-control input {
+    width: 44px;
+  }
+}

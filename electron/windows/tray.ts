@@ -7,6 +7,12 @@ import path from "node:path";
 
 import { ELECTRON_ICON_BASE_PATH } from "@shared/path";
 
+import {
+  getDesktopLyricsState,
+  onDesktopLyricsState,
+  setDesktopLyricsLocked,
+  setDesktopLyricsVisible,
+} from "../desktop-lyrics";
 import { channel } from "../ipc/channel";
 import { destroyMiniPlayer } from "../mini-player";
 import { IconBase } from "../utils";
@@ -23,8 +29,10 @@ interface Props {
  * 通过传入 getMainWindow 和 onExit 回调与主进程解耦，便于复用与测试。
  */
 let tray: Tray | null = null;
+let unsubscribeDesktopLyrics: (() => void) | undefined;
 
 function createTray({ getMainWindow, onExit }: Props) {
+  unsubscribeDesktopLyrics?.();
   // 若已存在旧实例，先销毁避免重复创建
   if (tray) {
     try {
@@ -104,6 +112,42 @@ function createTray({ getMainWindow, onExit }: Props) {
       click: toggleMainWindowVisibility,
     },
     {
+      id: "desktop-lyrics-visible",
+      label: "桌面歌词",
+      type: "checkbox",
+      checked: getDesktopLyricsState().visible,
+      click: item => {
+        setDesktopLyricsVisible(item.checked);
+      },
+    },
+    {
+      id: "desktop-lyrics-locked",
+      label: "锁定桌面歌词（鼠标穿透）",
+      type: "checkbox",
+      checked: getDesktopLyricsState().locked,
+      enabled: getDesktopLyricsState().visible,
+      click: item => {
+        setDesktopLyricsLocked(item.checked);
+      },
+    },
+    {
+      id: "desktop-lyrics-settings",
+      label: "桌面歌词设置",
+      click: () => {
+        const win = getMainWindow();
+        if (!win || win.isDestroyed()) return;
+        try {
+          destroyMiniPlayer();
+          if (win.isMinimized()) win.restore();
+          win.show();
+          win.focus();
+          win.webContents.send(channel.router.navigate, "/settings?tab=desktop-lyrics");
+        } catch (error) {
+          log.error("[tray] desktop lyrics settings failed:", error);
+        }
+      },
+    },
+    {
       type: "separator",
     },
     {
@@ -136,6 +180,16 @@ function createTray({ getMainWindow, onExit }: Props) {
   // Windows/macOS 也推荐使用 setContextMenu，系统会自动处理右键行为
   const menu = Menu.buildFromTemplate(menuTemplate);
   tray.setContextMenu(menu);
+  unsubscribeDesktopLyrics = onDesktopLyricsState(state => {
+    const visible = menu.getMenuItemById("desktop-lyrics-visible");
+    const lock = menu.getMenuItemById("desktop-lyrics-locked");
+    if (visible) visible.checked = state.visible;
+    if (lock) {
+      lock.checked = state.locked;
+      lock.enabled = state.visible;
+    }
+    tray?.setContextMenu(menu);
+  });
 
   // 左键单击：显示主窗口；若迷你窗口已显示，则关闭它
   tray.on("click", () => {
@@ -155,6 +209,8 @@ function createTray({ getMainWindow, onExit }: Props) {
 }
 
 function destroyTray() {
+  unsubscribeDesktopLyrics?.();
+  unsubscribeDesktopLyrics = undefined;
   if (tray) {
     try {
       tray.destroy();

@@ -1,4 +1,7 @@
 declare global {
+  interface Window {
+    desktopLyrics: DesktopLyricsAPI;
+  }
   type AppPlatForm = "macos" | "windows" | "linux";
 
   type StoreName = keyof StoreDataMap;
@@ -44,6 +47,18 @@ declare global {
     getNeteaseLyrics: (params: GetLyricsByNeteaseParams) => Promise<GetLyricsByNeteaseResponse>;
     /** 在 LrcLib 搜索歌曲/歌词 */
     searchLrclibLyrics: (params: SearchSongByLrclibParams) => Promise<SearchSongByLrclibResponse[]>;
+    getCachedLyrics: (key: string) => Promise<MusicLyrics | undefined>;
+    cacheLyrics: (key: string, value: MusicLyrics) => Promise<void>;
+    /** 选择保存位置并导出歌词，取消时返回 null */
+    saveLyricsFile: (params: SaveLyricsFileParams) => Promise<string | null>;
+    getDesktopLyricsState: () => Promise<DesktopLyricsState>;
+    setDesktopLyricsVisible: (visible: boolean) => Promise<DesktopLyricsState>;
+    setDesktopLyricsLocked: (locked: boolean) => Promise<DesktopLyricsState>;
+    setDesktopLyricsFontSize: (size: number) => Promise<DesktopLyricsState>;
+    setDesktopLyricsSize: (width: number, height: number) => Promise<DesktopLyricsState>;
+    setDesktopLyricsAppearance: (appearance: DesktopLyricsAppearance) => Promise<DesktopLyricsState>;
+    updateDesktopLyrics: (frame: DesktopLyricsFrame) => void;
+    onDesktopLyricsState: (callback: (state: DesktopLyricsState) => void) => VoidFunction;
     /** 获取当前应用平台：macos | windows | linux */
     getPlatform: () => AppPlatForm;
     /** 更新网络代理设置 */

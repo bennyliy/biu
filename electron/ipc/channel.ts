@@ -1,4 +1,16 @@
 export const channel = {
+  desktopLyrics: {
+    getSnapshot: "desktop-lyrics:get-snapshot",
+    setVisible: "desktop-lyrics:set-visible",
+    setLocked: "desktop-lyrics:set-locked",
+    setFontSize: "desktop-lyrics:set-font-size",
+    setSize: "desktop-lyrics:set-size",
+    setAppearance: "desktop-lyrics:set-appearance",
+    update: "desktop-lyrics:update",
+    frame: "desktop-lyrics:frame",
+    state: "desktop-lyrics:state",
+    hover: "desktop-lyrics:hover",
+  },
   store: {
     getSettings: "settings:get",
     setSettings: "settings:set",
@@ -33,6 +45,9 @@ export const channel = {
     clear: "download:clear",
   },
   lyrics: {
+    getCache: "lyrics:get-cache",
+    setCache: "lyrics:set-cache",
+    saveFile: "lyrics:save-file",
     searchNeteaseSongs: "lyrics:netease-search",
     getNeteaseLyrics: "lyrics:netease-lyrics",
     searchLrclib: "lyrics:lrclib-search",

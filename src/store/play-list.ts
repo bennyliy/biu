@@ -1051,8 +1051,10 @@ usePlayList.subscribe(async (state, prevState) => {
 
     if (audio && !audio.paused) {
       audio.pause();
-      audio.currentTime = 0;
     }
+    // 切歌时同步清空进度，避免播放源校验将上一首的进度恢复到新歌曲。
+    audio.currentTime = 0;
+    usePlayProgress.getState().setCurrentTime(0);
     // 切换歌曲
     if (state.playId) {
       const playItem = state.list.find(item => item.id === state.playId);

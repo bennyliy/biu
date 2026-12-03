@@ -2,6 +2,7 @@ import { describe, expect, test, beforeEach, vi } from "vitest";
 
 import { PlayMode } from "@/common/constants/audio";
 import { usePlayList } from "@/store/play-list";
+import { usePlayProgress } from "@/store/play-progress";
 
 vi.mock("@/common/utils/audio", () => ({
   getAudioUrl: vi.fn(async () => ({ audioUrl: "https://audio.test/a.mp3", isLossless: false })),
@@ -109,6 +110,90 @@ describe("play-list store", () => {
     const audio = s.getAudio();
     expect(audio.src).toContain("audio.test");
     expect(navigator.mediaSession.playbackState).toBe("playing");
+  });
+
+  test.each([false, true])("switching to a queued local song starts at zero (paused: %s)", async paused => {
+    const s = usePlayList.getState();
+    await s.init();
+    const songs = [
+      { type: "audio", source: "local", id: "local-a", title: "a", audioUrl: "file:///music/a.mp3" },
+      { type: "audio", source: "local", id: "local-b", title: "b", audioUrl: "file:///music/b.mp3" },
+    ] as const;
+    await s.playList([...songs]);
+    s.seek(42);
+    if (paused) await s.togglePlay();
+
+    const audio = s.getAudio();
+    const startPositions: number[] = [];
+    // 浏览器不会在 play() 调用中同步触发 timeupdate，保留这个间隙以复现旧进度被恢复的问题。
+    vi.spyOn(audio, "play").mockImplementation(async () => {
+      startPositions.push(audio.currentTime);
+    });
+
+    await s.play(songs[1]);
+
+    expect(usePlayList.getState().playId).toBe("local-b");
+    expect(audio.src).toBe(songs[1].audioUrl);
+    expect(startPositions.length).toBeGreaterThan(0);
+    expect(startPositions.every(position => position === 0)).toBe(true);
+    expect(audio.currentTime).toBe(0);
+    expect(usePlayProgress.getState().currentTime).toBe(0);
+  });
+
+  test.each([false, true])("a newly added local song resets progress immediately (paused: %s)", async paused => {
+    const s = usePlayList.getState();
+    await s.init();
+    await s.play({ type: "audio", source: "local", id: "local-a", title: "a", audioUrl: "file:///music/a.mp3" });
+    s.seek(42);
+    if (paused) await s.togglePlay();
+    const audio = s.getAudio();
+    vi.spyOn(audio, "play").mockResolvedValue(undefined);
+
+    await s.play({ type: "audio", source: "local", id: "local-b", title: "b", audioUrl: "file:///music/b.mp3" });
+
+    expect(audio.src).toBe("file:///music/b.mp3");
+    expect(audio.currentTime).toBe(0);
+    expect(usePlayProgress.getState().currentTime).toBe(0);
+  });
+
+  test.each(["next", "prev"] as const)("%s local song resets progress", async action => {
+    const s = usePlayList.getState();
+    await s.init();
+    await s.playList([
+      { type: "audio", source: "local", id: "local-a", title: "a", audioUrl: "file:///music/a.mp3" },
+      { type: "audio", source: "local", id: "local-b", title: "b", audioUrl: "file:///music/b.mp3" },
+    ]);
+    s.seek(42);
+    const audio = s.getAudio();
+    vi.spyOn(audio, "play").mockResolvedValue(undefined);
+
+    await s[action]();
+
+    expect(usePlayList.getState().playId).toBe("local-b");
+    expect(audio.currentTime).toBe(0);
+    expect(usePlayProgress.getState().currentTime).toBe(0);
+  });
+
+  test("resuming the same local song preserves progress", async () => {
+    const s = usePlayList.getState();
+    await s.init();
+    const song = {
+      type: "audio",
+      source: "local",
+      id: "local-a",
+      title: "a",
+      audioUrl: "file:///music/a.mp3",
+    } as const;
+    await s.play(song);
+    s.seek(42);
+    await s.togglePlay();
+    const audio = s.getAudio();
+    vi.spyOn(audio, "play").mockResolvedValue(undefined);
+
+    await s.play(song);
+
+    expect(audio.currentTime).toBe(42);
+    expect(usePlayProgress.getState().currentTime).toBe(42);
   });
 
   test("playList sets list and next/prev in sequence", async () => {

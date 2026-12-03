@@ -21,6 +21,21 @@ const api: ElectronAPI = {
   searchNeteaseSongs: params => ipcRenderer.invoke(channel.lyrics.searchNeteaseSongs, params),
   getNeteaseLyrics: params => ipcRenderer.invoke(channel.lyrics.getNeteaseLyrics, params),
   searchLrclibLyrics: params => ipcRenderer.invoke(channel.lyrics.searchLrclib, params),
+  getCachedLyrics: key => ipcRenderer.invoke(channel.lyrics.getCache, key),
+  cacheLyrics: (key, value) => ipcRenderer.invoke(channel.lyrics.setCache, key, value),
+  saveLyricsFile: params => ipcRenderer.invoke(channel.lyrics.saveFile, params),
+  getDesktopLyricsState: async () => (await ipcRenderer.invoke(channel.desktopLyrics.getSnapshot)).state,
+  setDesktopLyricsVisible: visible => ipcRenderer.invoke(channel.desktopLyrics.setVisible, visible),
+  setDesktopLyricsLocked: locked => ipcRenderer.invoke(channel.desktopLyrics.setLocked, locked),
+  setDesktopLyricsFontSize: size => ipcRenderer.invoke(channel.desktopLyrics.setFontSize, size),
+  setDesktopLyricsSize: (width, height) => ipcRenderer.invoke(channel.desktopLyrics.setSize, width, height),
+  setDesktopLyricsAppearance: appearance => ipcRenderer.invoke(channel.desktopLyrics.setAppearance, appearance),
+  updateDesktopLyrics: frame => ipcRenderer.send(channel.desktopLyrics.update, frame),
+  onDesktopLyricsState: callback => {
+    const handler = (_: Electron.IpcRendererEvent, state: DesktopLyricsState) => callback(state);
+    ipcRenderer.on(channel.desktopLyrics.state, handler);
+    return () => ipcRenderer.removeListener(channel.desktopLyrics.state, handler);
+  },
   setProxySettings: proxySettings => ipcRenderer.invoke(channel.app.setProxySettings, proxySettings),
   scanLocalMusic: dirs => ipcRenderer.invoke(channel.localMusic.scan, dirs),
   deleteLocalMusicFile: filePath => ipcRenderer.invoke(channel.localMusic.deleteFile, filePath),

@@ -57,7 +57,7 @@ const LyricsPreviewModal = ({
           <Button variant="light" onPress={() => onOpenChange(false)}>
             关闭
           </Button>
-          <Button color="primary" onPress={handleAdopt} isDisabled={loading}>
+          <Button color="primary" onPress={handleAdopt} isDisabled={loading || !lyrics.trim()}>
             采用歌词
           </Button>
         </ModalFooter>

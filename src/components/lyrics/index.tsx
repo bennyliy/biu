@@ -1,35 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { addToast, useDisclosure } from "@heroui/react";
-import { RiTBoxLine } from "@remixicon/react";
+import { RiDownloadLine, RiTBoxLine } from "@remixicon/react";
 import clsx from "classnames";
 import { debounce } from "es-toolkit";
 
-import type { WebPlayerParams } from "@/service/web-player";
-
+import { getLyricsCacheKey, getLyricsExportText, lyricsSourceLabels, parseLyrics } from "@/common/utils/lyrics";
+import { useCurrentLyrics } from "@/components/lyrics-provider/context";
 import { usePlayList } from "@/store/play-list";
 import { usePlayProgress } from "@/store/play-progress";
-import { StoreNameMap } from "@shared/store";
 
 import IconButton from "../icon-button";
 import LyricsSearchModal from "../lyrics-search-modal";
 import FontSizeControl from "./font-size-control";
-import { getLyricsByBili } from "./get-lyrics";
 import OffsetControl from "./offset-control";
-
-type LyricLine = {
-  time: number; // milliseconds
-  text: string;
-};
-
-type PlayItem = ReturnType<ReturnType<typeof usePlayList.getState>["getPlayItem"]>;
 
 const activeTextBase = "text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.35)]";
 
-const timeTagPattern = /\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/g;
-
 const DEFAULT_FONT_SIZE = 20;
-const DEFAULT_OFFSET = 0;
 
 const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: boolean; showControls?: boolean }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -37,11 +25,12 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
   const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const [centerPadding, setCenterPadding] = useState(0);
   const playId = usePlayList(s => s.playId);
-  const [lyrics, setLyrics] = useState<LyricLine[]>([]);
-  const [translatedLyrics, setTranslatedLyrics] = useState<LyricLine[]>([]);
-  const [offset, setOffset] = useState<number>(DEFAULT_OFFSET);
-  const [fontSize, setFontSize] = useState<number>(DEFAULT_FONT_SIZE);
-  const [isLoading, setIsLoading] = useState(false);
+  const playItem = usePlayList(s => s.list.find(item => item.id === s.playId));
+  const { data, isLoading, adoptLyrics, offset, setOffset } = useCurrentLyrics();
+  const lyrics = useMemo(() => parseLyrics(data?.lyrics || data?.tLyrics), [data]);
+  const translatedLyrics = useMemo(() => parseLyrics(data?.tLyrics), [data]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [fontSize, setFontSize] = useState(DEFAULT_FONT_SIZE);
   const { currentTime } = usePlayProgress();
   const currentMs = currentTime * 1000 + offset;
 
@@ -52,122 +41,50 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
     onOpenChange: setIsSearchOpen,
   } = useDisclosure();
 
-  const parseLrc = useCallback((raw?: string | null) => {
-    if (!raw) return [] as LyricLine[];
-
-    const result: LyricLine[] = [];
-    const lines = raw.split(/\r?\n/);
-
-    lines.forEach(line => {
-      const text = line.replace(timeTagPattern, "").trim();
-      if (!text) return;
-
-      let match: RegExpExecArray | null;
-      while ((match = timeTagPattern.exec(line)) !== null) {
-        const minutes = Number(match[1]);
-        const seconds = Number(match[2]);
-        const millis = match[3] ? Number(match[3].padEnd(3, "0")) : 0;
-
-        if (Number.isNaN(minutes) || Number.isNaN(seconds) || Number.isNaN(millis)) continue;
-
-        const time = Math.max(0, minutes * 60 * 1000 + seconds * 1000 + millis);
-        result.push({ time, text });
-      }
-
-      timeTagPattern.lastIndex = 0;
-    });
-
-    return result.toSorted((a, b) => a.time - b.time);
-  }, []);
-
-  const tryLoadCachedLyrics = useCallback(async () => {
-    const playItem = usePlayList.getState().getPlayItem();
-    if (!playItem?.bvid || !playItem?.cid) return null;
-
-    const store = await window.electron.getStore(StoreNameMap.LyricsCache);
-    if (!store || typeof store !== "object") return null;
-
-    return store[`${playItem.bvid}-${playItem.cid}`] ?? null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playId]);
-
   useEffect(() => {
-    let canceled = false;
-    setOffset(DEFAULT_OFFSET);
-    setFontSize(DEFAULT_FONT_SIZE);
+    setFontSize(data?.fontSize ?? DEFAULT_FONT_SIZE);
+  }, [data, playId]);
 
-    const playItem = usePlayList.getState().getPlayItem();
-    const fetchLyrics = async () => {
-      if (!playItem?.cid) {
-        setLyrics([]);
-        setTranslatedLyrics([]);
-        setIsLoading(false);
-        return;
-      }
-
-      const cidAsNumber = Number(playItem.cid);
-      if (Number.isNaN(cidAsNumber)) {
-        setLyrics([]);
-        setTranslatedLyrics([]);
-        return;
-      }
-
-      setIsLoading(true);
-
-      try {
-        const cached = await tryLoadCachedLyrics();
-        if (canceled) return;
-
-        if (cached) {
-          setOffset(typeof cached.offset === "number" ? cached.offset : DEFAULT_OFFSET);
-          setFontSize(typeof cached.fontSize === "number" ? cached.fontSize : DEFAULT_FONT_SIZE);
-          const hasLyrics = Boolean(cached.lyrics);
-          const hasTranslated = Boolean(cached.tLyrics);
-          if (hasLyrics || hasTranslated) {
-            setLyrics(parseLrc(cached.lyrics));
-            setTranslatedLyrics(parseLrc(cached.tLyrics));
-            return;
-          }
+  const persistLyricsPreferences = useMemo(
+    () =>
+      debounce(async (key: string, nextOffset: number, nextFontSize: number) => {
+        try {
+          await window.electron.cacheLyrics(key, { offset: nextOffset, fontSize: nextFontSize });
+        } catch {
+          addToast({ title: "歌词设置保存失败", color: "danger" });
         }
+      }, 500),
+    [],
+  );
 
-        const params: WebPlayerParams = { cid: cidAsNumber };
+  useEffect(() => () => persistLyricsPreferences.cancel(), [persistLyricsPreferences]);
 
-        if (playItem.bvid) params.bvid = playItem.bvid;
+  const handleFontSizeChange = (next: number) => {
+    setFontSize(next);
+    const key = getLyricsCacheKey(playItem);
+    if (key) persistLyricsPreferences(key, offset, next);
+  };
+  const handleOffsetChange = (next: number) => {
+    setOffset(next);
+    const key = getLyricsCacheKey(playItem);
+    if (key) persistLyricsPreferences(key, next, fontSize);
+  };
 
-        const aidAsNumber = playItem.aid ? Number(playItem.aid) : undefined;
-        if (aidAsNumber && !Number.isNaN(aidAsNumber)) {
-          params.aid = aidAsNumber;
-        }
-
-        const body = await getLyricsByBili(params);
-
-        if (canceled) return;
-
-        if (!body?.length) {
-          setLyrics([]);
-          setTranslatedLyrics([]);
-          return;
-        }
-
-        setLyrics(body);
-        setTranslatedLyrics([]);
-      } catch {
-        if (canceled) return;
-        setLyrics([]);
-        setTranslatedLyrics([]);
-      } finally {
-        if (!canceled) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    void fetchLyrics();
-
-    return () => {
-      canceled = true;
-    };
-  }, [parseLrc, playId, tryLoadCachedLyrics]);
+  const handleSaveLyrics = async () => {
+    if (!data || !lyrics.length || !playItem) return;
+    setIsSaving(true);
+    try {
+      const savedPath = await window.electron.saveLyricsFile({
+        title: playItem.pageTitle || playItem.title,
+        ...getLyricsExportText({ ...data, offset }),
+      });
+      if (savedPath) addToast({ title: "歌词已保存到本地", color: "success" });
+    } catch {
+      addToast({ title: "歌词保存失败", color: "danger" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const translationMap = useMemo(() => {
     if (!translatedLyrics?.length) return new Map<number, string>();
@@ -179,64 +96,12 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
   }, [translatedLyrics]);
 
   const activeIndex = useMemo(() => {
-    if (!lyrics.length) return -1;
+    if (!lyrics.length || lyrics[0].time < 0) return -1;
     for (let i = lyrics.length - 1; i >= 0; i -= 1) {
       if (currentMs >= lyrics[i].time) return i;
     }
     return 0;
   }, [currentMs, lyrics]);
-
-  const persistLyricsCache = useMemo(
-    () =>
-      debounce(async (playItem: PlayItem, nextOffset?: number, nextFontSize?: number) => {
-        try {
-          if (!playItem?.bvid || !playItem?.cid) return;
-          const store = await window.electron.getStore(StoreNameMap.LyricsCache);
-          const key = `${playItem.bvid}-${playItem.cid}`;
-          const prev = store?.[key] || {};
-
-          await window.electron.setStore(StoreNameMap.LyricsCache, {
-            ...(store || {}),
-            [key]: {
-              ...prev,
-              offset: nextOffset ?? 0,
-              fontSize: nextFontSize ?? 0,
-            },
-          });
-        } catch {
-          addToast({ color: "danger", title: "保存失败" });
-        }
-      }, 500),
-    [],
-  );
-
-  const handleOffsetChange = useCallback(
-    (next: number) => {
-      setOffset(next);
-
-      const playItem = usePlayList.getState().getPlayItem();
-      const cid = playItem?.cid ? Number(playItem.cid) : undefined;
-      if (!playItem?.bvid || cid === undefined || Number.isNaN(cid)) return;
-
-      persistLyricsCache(playItem, next, fontSize);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fontSize, persistLyricsCache, playId],
-  );
-
-  const handleFontSizeChange = useCallback(
-    (next: number) => {
-      setFontSize(next);
-
-      const playItem = usePlayList.getState().getPlayItem();
-      const cid = playItem?.cid ? Number(playItem.cid) : undefined;
-      if (!playItem?.bvid || cid === undefined || Number.isNaN(cid)) return;
-
-      persistLyricsCache(playItem, offset, next);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [offset, persistLyricsCache, playId],
-  );
 
   const updateCenterPadding = useCallback(() => {
     if (activeIndex < 0) {
@@ -267,22 +132,13 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
   }, [activeIndex]);
 
   const handleLyricsAdopted = useCallback(
-    (nextLyrics?: string, nextTLyrics?: string) => {
-      onCloseSearch();
-      if (nextLyrics) {
-        setLyrics(parseLrc(nextLyrics));
-        setTranslatedLyrics(nextTLyrics ? parseLrc(nextTLyrics) : []);
-      }
+    async (key: string, nextData: MusicLyrics) => {
+      const adopted = await adoptLyrics(key, nextData);
+      if (adopted) onCloseSearch();
+      return adopted;
     },
-    [onCloseSearch, parseLrc],
+    [adoptLyrics, onCloseSearch],
   );
-
-  useEffect(() => {
-    return () => {
-      const cancelable = persistLyricsCache as { cancel?: () => void };
-      cancelable.cancel?.();
-    };
-  }, [persistLyricsCache]);
 
   useEffect(() => {
     updateCenterPadding();
@@ -317,7 +173,7 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
 
   const renderLine = (line: LyricLine, index: number) => {
     const isActive = index === activeIndex;
-    const translation = translationMap.get(line.time);
+    const translation = line.time >= 0 && data?.lyrics ? translationMap.get(line.time) : undefined;
     const activeWeight = isActive ? "font-extrabold" : "font-normal";
     const activeShadow = isActive ? activeTextBase : "";
 
@@ -379,6 +235,21 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
 
         {showControls && (
           <div className="text-foreground/80 pointer-events-none absolute right-6 bottom-6 flex flex-col items-center space-y-3 text-sm transition-opacity duration-200">
+            {data?.lyrics && (
+              <span className="max-w-40 truncate text-xs" title={data.title}>
+                {data.source ? lyricsSourceLabels[data.source] : "已保存歌词"}
+              </span>
+            )}
+            <div className="pointer-events-auto">
+              <IconButton
+                tooltip="保存歌词到本地"
+                aria-label="保存歌词到本地"
+                onPress={handleSaveLyrics}
+                isDisabled={!lyrics.length || isSaving}
+              >
+                <RiDownloadLine size={16} />
+              </IconButton>
+            </div>
             <div className="pointer-events-auto">
               <FontSizeControl value={fontSize} onChange={handleFontSizeChange} onOpenChange={() => {}} />
             </div>
@@ -389,6 +260,8 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
               <IconButton
                 type="button"
                 onPress={onOpenSearch}
+                tooltip="搜索 / 切换歌词来源"
+                aria-label="搜索 / 切换歌词来源"
                 className="bg-foreground/20 text-foreground hover:bg-foreground/30 min-w-0 rounded-full text-xs font-semibold"
               >
                 <RiTBoxLine size={16} />
@@ -397,7 +270,13 @@ const Lyrics = ({ color, centered, showControls }: { color?: string; centered?: 
           </div>
         )}
       </div>
-      <LyricsSearchModal isOpen={isSearchOpen} onOpenChange={setIsSearchOpen} onLyricsAdopted={handleLyricsAdopted} />
+      <LyricsSearchModal
+        key={playId}
+        currentSource={data?.source}
+        isOpen={isSearchOpen}
+        onOpenChange={setIsSearchOpen}
+        onLyricsAdopted={handleLyricsAdopted}
+      />
     </>
   );
 };

@@ -10,6 +10,7 @@ import { mapKeyToElectronAccelerator } from "./common/utils/shortcut";
 import Theme from "./components/theme";
 import routes from "./routes";
 import { useAppUpdateStore } from "./store/app-update";
+import { useModalStore } from "./store/modal";
 import { usePlayList } from "./store/play-list";
 import { usePlayProgress } from "./store/play-progress";
 import { useShortcutSettings } from "./store/shortcuts";
@@ -32,7 +33,14 @@ export function App() {
 
   useEffect(() => {
     if (window.electron && window.electron.navigate) {
-      const removeListener = window.electron.navigate(path => navigate(path));
+      const removeListener = window.electron.navigate(path => {
+        if (path.startsWith("/settings")) {
+          const { closeFullScreenPlayer, closePlayListDrawer } = useModalStore.getState();
+          closeFullScreenPlayer();
+          closePlayListDrawer();
+        }
+        navigate(path);
+      });
       return removeListener;
     }
   }, [navigate]);
@@ -145,7 +153,7 @@ export function App() {
     return () => {
       removeListener();
     };
-  }, []);
+  }, [setUpdate]);
 
   useEffect(() => {
     const handleBeforeUnload = () => {

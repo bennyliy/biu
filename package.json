@@ -1,12 +1,12 @@
 {
   "name": "biu",
-  "version": "1.16.0",
+  "version": "1.16.5",
   "private": true,
   "engines": {
     "node": "22.17.1"
   },
   "type": "module",
-  "description": "music application based on bilibili api",
+  "description": "Biu 桌面音乐播放器",
   "author": "wood3n",
   "license": "PolyForm-Noncommercial-1.0.0",
   "homepage": "https://github.com/wood3n/biu#readme",

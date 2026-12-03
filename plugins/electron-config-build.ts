@@ -10,6 +10,7 @@ import { ELECTRON_OUT_DIR, ICONS_DST_DIR } from "../shared/path";
 
 const MAIN_ENTRY = path.resolve(process.cwd(), "electron/main.ts");
 const PRELOAD_ENTRY = path.resolve(process.cwd(), "electron/preload.ts");
+const DESKTOP_LYRICS_PRELOAD_ENTRY = path.resolve(process.cwd(), "electron/desktop-lyrics-preload.ts");
 const ICONS_SRC_DIR = path.resolve(process.cwd(), "electron/icons");
 
 function createRollupOptions(input: string): RollupOptions {
@@ -48,7 +49,7 @@ function createOutput(format: "es" | "cjs", entryName: "main" | "preload"): Outp
   };
 }
 
-async function waitForFirstBuild(watcher: RollupWatcher, entryName: "main" | "preload") {
+async function waitForFirstBuild(watcher: RollupWatcher, entryName: string) {
   return new Promise<void>((resolve, reject) => {
     watcher.on("event", event => {
       if (event.code === "START") {
@@ -74,6 +75,8 @@ export async function buildElectronConfig(mode: "development" | "production" = "
   const mainOutput = createOutput("es", "main");
   const preloadOptions = createRollupOptions(PRELOAD_ENTRY);
   const preloadOutput = createOutput("cjs", "preload");
+  const desktopPreloadOptions = createRollupOptions(DESKTOP_LYRICS_PRELOAD_ENTRY);
+  const desktopPreloadOutput: OutputOptions = { ...preloadOutput, entryFileNames: "desktop-lyrics-preload.cjs" };
 
   async function ensureDir(dir: string) {
     await fs.mkdir(dir, { recursive: true }).catch(() => void 0);
@@ -129,7 +132,12 @@ export async function buildElectronConfig(mode: "development" | "production" = "
   if (mode === "development") {
     const mainWatcher = watch({ ...mainOptions, output: mainOutput });
     const preloadWatcher = watch({ ...preloadOptions, output: preloadOutput });
-    await Promise.all([waitForFirstBuild(mainWatcher, "main"), waitForFirstBuild(preloadWatcher, "preload")]);
+    const desktopPreloadWatcher = watch({ ...desktopPreloadOptions, output: desktopPreloadOutput });
+    await Promise.all([
+      waitForFirstBuild(mainWatcher, "main"),
+      waitForFirstBuild(preloadWatcher, "preload"),
+      waitForFirstBuild(desktopPreloadWatcher, "desktop-lyrics-preload"),
+    ]);
     await copyIconsForPlatform();
     return { mainWatcher, preloadWatcher } as unknown as RollupWatcher;
   }
@@ -141,6 +149,9 @@ export async function buildElectronConfig(mode: "development" | "production" = "
   const preloadBundle = await rollup(preloadOptions);
   const preloadWrite = await preloadBundle.write(preloadOutput);
   await preloadBundle.close();
+  const desktopPreloadBundle = await rollup(desktopPreloadOptions);
+  await desktopPreloadBundle.write(desktopPreloadOutput);
+  await desktopPreloadBundle.close();
 
   // 产物存在性与简单格式验证日志
   const mainFiles = mainWrite.output.map(o => o.fileName).join(", ");

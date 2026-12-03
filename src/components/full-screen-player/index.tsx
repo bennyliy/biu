@@ -351,14 +351,14 @@ const FullScreenPlayer = () => {
                   </div>
                 )}
 
-                {!isLocal && showLyrics && (
+                {showLyrics && (
                   <div
                     className={clsx(
                       "h-full w-full overflow-hidden px-12 py-24",
-                      !showCover ? "flex items-center justify-center" : "",
+                      isLocal || !showCover ? "flex items-center justify-center" : "",
                     )}
                   >
-                    <Lyrics color={lyricsColor} centered={!showCover} showControls={isUiVisible} />
+                    <Lyrics color={lyricsColor} centered={isLocal || !showCover} showControls={isUiVisible} />
                   </div>
                 )}
               </div>
